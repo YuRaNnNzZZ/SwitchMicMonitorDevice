@@ -23,7 +23,7 @@ while (true)
         var routes = Config.Load();
         if (routes.Count > 0)
         {
-            var outputs = Config.Devices(audio, DataFlow.Render).Select(x => x.Id).ToHashSet();
+            var outputs = Config.Devices(audio, DataFlow.Render, includeOffline: true);
             foreach (var mic in audio.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Active))
             using (mic)
             {

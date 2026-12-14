@@ -106,6 +106,10 @@ sealed class Editor : Form
         using var audio = new MMDeviceEnumerator();
         var devices = Config.Devices(audio, DataFlow.Capture);
         available = Config.Devices(audio, DataFlow.Render, includeOffline: true);
+        foreach (var route in routes)
+            for (int i = 0; i < route.Outputs.Count; i++)
+                if (route.Outputs[i].Resolve(available) is Endpoint current)
+                    route.Outputs[i] = current;
         var previous = Input?.Id;
         foreach (var route in routes)
             if (!devices.Any(d => d.Id == route.Input.Id))
@@ -121,7 +125,7 @@ sealed class Editor : Form
         var items = Current ?? [];
         queue.Items.Clear();
         foreach (var item in items)
-            queue.Items.Add(available.Find(x => x.Id == item.Id)?.Name ?? item.Name + " (недоступно)");
+            queue.Items.Add(available.Find(x => x.Id == item.Id)?.ToString() ?? item.Name + " (недоступно)");
         queue.SelectedIndex = Math.Min(selection, items.Count - 1);
         outputs.Items.Clear();
         foreach (var device in available)
@@ -168,8 +172,8 @@ sealed class Editor : Form
         var a = new Endpoint("a", "A");
         var b = new Endpoint("b", "B");
         var route = new Route(a, [a, b]);
-        if (route.Choose([]) != null || route.Choose(["b"]) != "b" ||
-            route.Choose(["b", "a"]) != "a") throw new InvalidOperationException();
+        if (route.Choose([]) != null || route.Choose([b]) != "b" ||
+            route.Choose([b, a]) != "a") throw new InvalidOperationException();
         if (Input == null || Current != null || outputs.Items.Count < 2) throw new InvalidOperationException("GUI check requires an unconfigured input and two outputs.");
         Console.WriteLine($"Inputs: {inputs.Items.Count}, outputs: {available.Count}");
         Opacity = 0;

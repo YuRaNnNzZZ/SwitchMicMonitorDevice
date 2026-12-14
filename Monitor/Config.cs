@@ -3,13 +3,24 @@ using NAudio.CoreAudioApi;
 
 public record Endpoint(string Id, string Name)
 {
-    public override string ToString() => Name;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Offline { get; init; }
+    public override string ToString() => Offline ? Name + " (недоступно)" : Name;
+
+    public Endpoint? Resolve(List<Endpoint> devices)
+    {
+        var exact = devices.Find(d => d.Id == Id);
+        if (exact != null) return exact;
+        var matches = devices.Where(d => string.Equals(d.Name, Name, StringComparison.OrdinalIgnoreCase))
+                             .Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
 }
 
 public record Route(Endpoint Input, List<Endpoint> Outputs)
 {
-    public string? Choose(HashSet<string> active) =>
-        Outputs.FirstOrDefault(x => active.Contains(x.Id))?.Id;
+    public string? Choose(List<Endpoint> devices) =>
+        Outputs.Select(x => x.Resolve(devices)).FirstOrDefault(d => d is { Offline: false })?.Id;
 }
 
 public static class Config
@@ -38,8 +49,7 @@ public static class Config
         using (device)
         {
 
-            string suffix = device.State == DeviceState.Active ? "" : " (РЅРµРґРѕСЃС‚СѓРїРЅРѕ)";
-            result.Add(new(device.ID, device.FriendlyName + suffix));
+            result.Add(new(device.ID, device.FriendlyName) { Offline = device.State != DeviceState.Active });
         }
         return result;
     }
